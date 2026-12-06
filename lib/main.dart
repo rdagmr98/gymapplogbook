@@ -3359,11 +3359,17 @@ class _ClientMainPageState extends State<ClientMainPage>
             Divider(color: _isDarkCtx(context) ? Colors.white12 : Colors.black87.withAlpha(10), height: 1),
             Expanded(
               child: ListView(
-                padding: EdgeInsets.fromLTRB(24, 16, 24, _bottomNavInset(c) + 24),
+                // righe esercizio a filo del bordo sinistro, il resto rientrato di 24
+                padding: EdgeInsets.fromLTRB(0, 16, 0, _bottomNavInset(c) + 24),
                 children: [
                   // ponytail: righe che crescono finché gli esercizi riempiono la pagina, come la vecchia lista (52-96)
                   for (int idx = 0; idx < day.exercises.length; idx++)
                     _dayExRow(day, idx, ((MediaQuery.of(c).size.height * 0.78 - 110) / day.exercises.length - 17).clamp(52.0, 96.0), accent),
+                  Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                   const SizedBox(height: 20),
                   Row(
                     children: [
@@ -3427,6 +3433,8 @@ class _ClientMainPageState extends State<ClientMainPage>
                       ],
                     ),
                   ],
+                  ]),
+                  ),
                 ],
               ),
             ),
@@ -3501,12 +3509,11 @@ class _ClientMainPageState extends State<ClientMainPage>
           children: [
             Container(
               width: 4,
-              margin: const EdgeInsets.only(left: 8),
-              color: ex.supersetGroup > 0 ? Colors.deepPurpleAccent : Colors.transparent,
+                            color: ex.supersetGroup > 0 ? Colors.deepPurpleAccent : Colors.transparent,
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+                padding: const EdgeInsets.fromLTRB(0, 8, 16, 8),
                 child: Row(
                   children: [
                     ClipRRect(

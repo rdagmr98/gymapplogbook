@@ -7066,27 +7066,12 @@ class _WorkoutEngineState extends State<WorkoutEngine>
   }
 
   /// Volta scorsa della serie [cur]: kg e reps in due pill. Niente «oggi»: l'obiettivo è già sulle ruote.
-  /// [compact]: una riga sola (icona + pill), per la testata della schermata ruote.
-  Widget _lastSets(ExerciseConfig ex, int cur, {bool compact = false}) {
+  Widget _lastSets(ExerciseConfig ex, int cur) {
     final l = _getSuggest(ex.name, cur);
     final w = (l['w'] as num?)?.toDouble() ?? 0;
     final r = (l['r'] as num?)?.toInt() ?? 0;
     if (r <= 0) return const SizedBox.shrink();
     final muted = _isDarkCtx(context) ? Colors.white.withAlpha(70) : Colors.black45;
-    if (compact) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.history_rounded, size: 16, color: muted),
-          const SizedBox(width: 6),
-          if (w > 0) ...[
-            _pill(context, '${formatWeightValue(w, usePounds: _displayInPounds)} ${_displayInPounds ? 'lb' : 'kg'}', fontSize: 12),
-            const SizedBox(width: 6),
-          ],
-          _pill(context, '$r reps', fontSize: 12),
-        ],
-      );
-    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -7113,7 +7098,7 @@ class _WorkoutEngineState extends State<WorkoutEngine>
   }
 
   /// Volta scorsa della serie corrente. Toccando spiega il suggerimento.
-  Widget _lastVsGoal(ExerciseConfig ex, {bool compact = false}) {
+  Widget _lastVsGoal(ExerciseConfig ex) {
     final p = _plan(ex, setN);
     final tip = p.aumento || p.provaReps != null;
     return GestureDetector(
@@ -7121,7 +7106,7 @@ class _WorkoutEngineState extends State<WorkoutEngine>
       onTap: tip
           ? () => _showSuggestionOverlay(isWeight: p.aumento, targetReps: p.provaReps ?? p.target, force: true)
           : null,
-      child: _lastSets(ex, setN, compact: compact),
+      child: _lastSets(ex, setN),
     );
   }
 
@@ -7173,13 +7158,35 @@ class _WorkoutEngineState extends State<WorkoutEngine>
             ),
           ),
           const SizedBox(height: 8),
+          // niente volta scorsa: kg e reps sono già sulle ruote (richiesta utente 2026-12-06)
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(fit: BoxFit.scaleDown, child: _lastVsGoal(ex, compact: true)),
-                ),
+                child: ex.notePT.isEmpty
+                    ? const SizedBox.shrink()
+                    : GestureDetector(
+                        onTap: () => _editaNote(ex, timeToUse),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 3,
+                              height: 14,
+                              margin: const EdgeInsets.only(top: 1, right: 6),
+                              decoration: BoxDecoration(color: Colors.amber, borderRadius: BorderRadius.circular(2)),
+                            ),
+                            Expanded(
+                              child: Text(
+                                'COACH: ${ex.notePT}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.amber, fontSize: 12, height: 1.3),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
               ),
               const SizedBox(width: 8),
               GestureDetector(
@@ -7211,32 +7218,6 @@ class _WorkoutEngineState extends State<WorkoutEngine>
               ),
             ],
           ),
-          if (ex.notePT.isNotEmpty)
-            GestureDetector(
-              onTap: () => _editaNote(ex, timeToUse),
-              child: Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 3,
-                      height: 14,
-                      margin: const EdgeInsets.only(top: 1, right: 6),
-                      decoration: BoxDecoration(color: Colors.amber, borderRadius: BorderRadius.circular(2)),
-                    ),
-                    Expanded(
-                      child: Text(
-                        'COACH: ${ex.notePT}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.amber, fontSize: 12, height: 1.3),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -7331,349 +7312,295 @@ class _WorkoutEngineState extends State<WorkoutEngine>
     final TextStyle big = TextStyle(color: fg, fontSize: 34, fontWeight: FontWeight.w800, height: 1.1);
     final TextStyle small = TextStyle(color: muted, fontSize: 15, fontWeight: FontWeight.w600);
 
-    return Scaffold(
-      backgroundColor: _isDarkCtx(context) ? Colors.black : Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _demoGuide(),
-            const SizedBox(height: 8),
-            Text(
-              'REST',
-              style: TextStyle(
-                color: _isDarkCtx(context) ? Colors.white.withAlpha(80) : Colors.black54,
-                fontSize: 12,
-                letterSpacing: 10,
-                fontWeight: FontWeight.w600,
-              ),
+    // Volta scorsa della serie che viene dopo; senza storico le reps obiettivo della scheda.
+    final last = prossimoConfig == null ? const <String, dynamic>{} : _getSuggest(prossimoConfig.name, nextSet);
+    final double lastKg = (last['w'] as num?)?.toDouble() ?? 0;
+    final int lastReps = (last['r'] as num?)?.toInt() ?? 0;
+    final Widget gifBox = Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: prossimoGifPath == null
+          ? const Icon(Icons.fitness_center, size: 64, color: Colors.black26)
+          : Image.asset(
+              prossimoGifPath,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(Icons.fitness_center, size: 64, color: Colors.black26),
             ),
-            const SizedBox(height: 4),
+    );
 
-            // ── PARTE SUPERIORE: ring adattivo (2/5, il resto alla prossima serie) ──
-            Expanded(
-              flex: 2,
-              child: LayoutBuilder(
-                builder: (ctx, constraints) {
-                  // Il ring occupa l'85% dell'altezza disponibile (max 320)
-                  final ringSize = (constraints.maxHeight * 0.85).clamp(
-                    80.0,
-                    320.0,
-                  );
-                  return Center(
-                    child: Stack(
-                      alignment: Alignment.center,
+    return Scaffold(
+      backgroundColor: dark ? Colors.black : Colors.white,
+      body: SafeArea(
+        // Tutta la schermata alta come lo schermo: la GIF prende lo spazio che resta (Fold molto alto o telefoni
+        // normali); scorrendo, sotto, la pubblicità.
+        child: LayoutBuilder(
+          builder: (ctx, box) {
+            final double ringSize = scala.min(box.maxHeight * 0.28, box.maxWidth * 0.7).clamp(110.0, 300.0);
+            return SingleChildScrollView(
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: box.maxHeight,
+                    child: Column(
                       children: [
+                        _demoGuide(),
+                        const SizedBox(height: 8),
+                        Text(
+                          'REST',
+                          style: TextStyle(
+                            color: dark ? Colors.white.withAlpha(80) : Colors.black54,
+                            fontSize: 12,
+                            letterSpacing: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         SizedBox(
                           width: ringSize,
                           height: ringSize,
-                          child: CustomPaint(
-                            painter: _RestRingPainter(
-                              progress: progress,
-                              color: accent,
-                            ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Positioned.fill(
+                                child: CustomPaint(painter: _RestRingPainter(progress: progress, color: accent)),
+                              ),
+                              Text(
+                                '$_bgCounter',
+                                style: TextStyle(fontSize: ringSize * 0.38, fontWeight: FontWeight.w100, color: fg),
+                              ),
+                            ],
                           ),
                         ),
-                        Text(
-                          '$_bgCounter',
-                          style: TextStyle(
-                            fontSize: ringSize * 0.38,
-                            fontWeight: FontWeight.w100,
-                            color: _isDarkCtx(context) ? Colors.white : Colors.black87,
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                            child: Column(
+                              children: [
+                                // Navigazione esercizio durante riposo inter-esercizio - solo prima della prima serie
+                                if (widget.day.exercises.length > 1 && setN == 1)
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      IconButton(
+                                        padding: EdgeInsets.zero,
+                                        icon: Icon(Icons.chevron_left_rounded, color: muted, size: 34),
+                                        onPressed: () {
+                                          final total = widget.day.exercises.length;
+                                          int c = (exI - 1 + total) % total;
+                                          for (int i = 0; i < total - 1; i++) {
+                                            if (!eserciziCompletati.contains(widget.day.exercises[c].name)) break;
+                                            c = (c - 1 + total) % total;
+                                          }
+                                          if (c != exI) _cambiaEsercizioMethod(c);
+                                        },
+                                      ),
+                                      Flexible(
+                                        child: Text(
+                                          AppL.changeExercise,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(color: muted, fontSize: 10, letterSpacing: 2),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        padding: EdgeInsets.zero,
+                                        icon: Icon(Icons.chevron_right_rounded, color: muted, size: 34),
+                                        onPressed: () {
+                                          final total = widget.day.exercises.length;
+                                          int c = (exI + 1) % total;
+                                          for (int i = 0; i < total - 1; i++) {
+                                            if (!eserciziCompletati.contains(widget.day.exercises[c].name)) break;
+                                            c = (c + 1) % total;
+                                          }
+                                          if (c != exI) _cambiaEsercizioMethod(c);
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                // Card prossima serie: GIF grande quanto lo spazio libero, volta scorsa, a che serie si è
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: _prossimoNome.isNotEmpty
+                                        ? () => showExerciseDetail(
+                                            context,
+                                            name: _prossimoNome,
+                                            gifFilename: prossimoConfig?.gifFilename,
+                                            ex: prossimoConfig,
+                                          )
+                                        : null,
+                                    child: Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: dark ? Colors.white.withAlpha(8) : Colors.grey.shade100,
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: _prossimoNome.isNotEmpty
+                                              ? accent.withAlpha(60)
+                                              : (dark ? Colors.white10 : Colors.black12),
+                                        ),
+                                      ),
+                                      child: prossimoConfig == null
+                                          ? Center(
+                                              child: Text(
+                                                _infoProssimo,
+                                                textAlign: TextAlign.center,
+                                                style: TextStyle(color: accent, fontSize: 20, fontWeight: FontWeight.w700),
+                                              ),
+                                            )
+                                          : Column(
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                        sameEx
+                                                            ? (AppL.lang == 'en' ? 'NEXT SET' : 'PROSSIMA SERIE')
+                                                            : (AppL.lang == 'en' ? 'NEXT EXERCISE' : 'PROSSIMO ESERCIZIO'),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: TextStyle(color: muted, fontSize: 12, letterSpacing: 3, fontWeight: FontWeight.w600),
+                                                      ),
+                                                    ),
+                                                    if (totSets > 0)
+                                                      Container(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                                        decoration: BoxDecoration(
+                                                          color: accent.withAlpha(30),
+                                                          borderRadius: BorderRadius.circular(100),
+                                                        ),
+                                                        child: Text(
+                                                          '${AppL.sets.toUpperCase()} $nextSet/$totSets',
+                                                          style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.w800),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 12),
+                                                Expanded(child: Center(child: AspectRatio(aspectRatio: 1, child: gifBox))),
+                                                const SizedBox(height: 12),
+                                                Text(
+                                                  prossimoConfig.name,
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.w700, height: 1.2),
+                                                ),
+                                                if (lastReps > 0 || nextPlan != null) ...[
+                                                  const SizedBox(height: 8),
+                                                  Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      if (lastReps > 0) ...[
+                                                        Icon(Icons.history_rounded, size: 13, color: muted),
+                                                        const SizedBox(width: 4),
+                                                      ],
+                                                      Text(
+                                                        lastReps > 0
+                                                            ? AppL.lastTime.toUpperCase()
+                                                            : (AppL.lang == 'en' ? 'TARGET' : 'OBIETTIVO'),
+                                                        style: TextStyle(color: muted, fontSize: 11, letterSpacing: 2),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  FittedBox(
+                                                    fit: BoxFit.scaleDown,
+                                                    child: Text.rich(
+                                                      TextSpan(
+                                                        children: [
+                                                          if (lastReps > 0 && lastKg > 0) ...[
+                                                            TextSpan(text: formatWeightValue(lastKg, usePounds: _displayInPounds), style: big),
+                                                            TextSpan(text: ' ${_displayInPounds ? 'lb' : 'kg'}  ×  ', style: small),
+                                                          ],
+                                                          TextSpan(text: '${lastReps > 0 ? lastReps : nextPlan?.target ?? 0}', style: big),
+                                                          TextSpan(text: ' reps', style: small),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                                if (totSets > 1) ...[
+                                                  const SizedBox(height: 10),
+                                                  Wrap(
+                                                    spacing: 6,
+                                                    runSpacing: 6,
+                                                    children: [
+                                                      for (var i = 1; i <= totSets; i++)
+                                                        Container(
+                                                          width: i == nextSet ? 22 : 10,
+                                                          height: 10,
+                                                          decoration: BoxDecoration(
+                                                            color: i < nextSet
+                                                                ? accent
+                                                                : i == nextSet
+                                                                ? accent.withAlpha(120)
+                                                                : muted.withAlpha(50),
+                                                            borderRadius: BorderRadius.circular(5),
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                // SKIP + matita per correggere le serie già fatte
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    _TapHere(
+                                      on: widget.demoMode,
+                                      radius: 50,
+                                      hint: AppL.demoGuideRest,
+                                      child: GestureDetector(
+                                        onTap: _skipRest,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 60, vertical: 16),
+                                          decoration: BoxDecoration(
+                                            border: Border.all(color: dark ? Colors.white.withAlpha(40) : Colors.black26),
+                                            borderRadius: BorderRadius.circular(50),
+                                          ),
+                                          child: Text(
+                                            AppL.skip.toUpperCase(),
+                                            style: TextStyle(letterSpacing: 3, fontWeight: FontWeight.w600, color: fg, fontSize: 16),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    if (hasDoneSeries) ...[
+                                      const SizedBox(width: 12),
+                                      GestureDetector(
+                                        onTap: _apriModificaUltimaSerie,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(15),
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: dark ? Colors.white.withAlpha(40) : Colors.black26),
+                                          ),
+                                          child: Icon(Icons.edit_rounded, size: 22, color: fg),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  );
-                },
-              ),
-            ),
-
-            // ── METÀ INFERIORE: suggerimenti + skip ────────────────────
-            Expanded(
-              flex: 3,
-              child: LayoutBuilder(
-                builder: (ctx, box) => SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: scala.max(0.0, box.maxHeight - 16),
-                    ),
-                    child: IntrinsicHeight(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          // Navigazione esercizio durante riposo inter-esercizio - solo prima della prima serie
-                          if (widget.day.exercises.length > 1 && setN == 1)
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                IconButton(
-                                  padding: EdgeInsets.zero,
-                                  icon: Icon(
-                                    Icons.chevron_left_rounded,
-                                    color: _isDarkCtx(context) ? Colors.white.withAlpha(80) : Colors.black54,
-                                    size: 34,
-                                  ),
-                                  onPressed: () {
-                                    final total = widget.day.exercises.length;
-                                    int c = (exI - 1 + total) % total;
-                                    for (int i = 0; i < total - 1; i++) {
-                                      if (!eserciziCompletati.contains(widget.day.exercises[c].name)) break;
-                                      c = (c - 1 + total) % total;
-                                    }
-                                    if (c != exI) _cambiaEsercizioMethod(c);
-                                  },
-                                ),
-                                Flexible(
-                                  child: Text(
-                                    AppL.changeExercise,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: _isDarkCtx(context) ? Colors.white.withAlpha(60) : Colors.black45,
-                                      fontSize: 10,
-                                      letterSpacing: 2,
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  padding: EdgeInsets.zero,
-                                  icon: Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: _isDarkCtx(context) ? Colors.white.withAlpha(80) : Colors.black54,
-                                    size: 34,
-                                  ),
-                                  onPressed: () {
-                                    final total = widget.day.exercises.length;
-                                    int c = (exI + 1) % total;
-                                    for (int i = 0; i < total - 1; i++) {
-                                      if (!eserciziCompletati.contains(widget.day.exercises[c].name)) break;
-                                      c = (c + 1) % total;
-                                    }
-                                    if (c != exI) _cambiaEsercizioMethod(c);
-                                  },
-                                ),
-                              ],
-                            ),
-                          // Card prossima serie: GIF, peso x reps proposti in grande, a che serie si è arrivati
-                          GestureDetector(
-                            onTap: _prossimoNome.isNotEmpty
-                                ? () => showExerciseDetail(
-                                    context,
-                                    name: _prossimoNome,
-                                    gifFilename: prossimoConfig?.gifFilename,
-                                    ex: prossimoConfig,
-                                  )
-                                : null,
-                            child: Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                              decoration: BoxDecoration(
-                                color: dark ? Colors.white.withAlpha(8) : Colors.grey.shade100,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: _prossimoNome.isNotEmpty
-                                      ? accent.withAlpha(60)
-                                      : (dark ? Colors.white10 : Colors.black12),
-                                ),
-                              ),
-                              child: prossimoConfig == null
-                                  ? Text(
-                                      _infoProssimo,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(color: accent, fontSize: 20, fontWeight: FontWeight.w700),
-                                    )
-                                  : Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                sameEx
-                                                    ? (AppL.lang == 'en' ? 'NEXT SET' : 'PROSSIMA SERIE')
-                                                    : (AppL.lang == 'en' ? 'NEXT EXERCISE' : 'PROSSIMO ESERCIZIO'),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(color: muted, fontSize: 12, letterSpacing: 3, fontWeight: FontWeight.w600),
-                                              ),
-                                            ),
-                                            if (totSets > 0)
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                                decoration: BoxDecoration(
-                                                  color: accent.withAlpha(30),
-                                                  borderRadius: BorderRadius.circular(100),
-                                                ),
-                                                child: Text(
-                                                  '${AppL.sets.toUpperCase()} $nextSet/$totSets',
-                                                  style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.w800),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Row(
-                                          children: [
-                                            if (prossimoGifPath != null) ...[
-                                              ClipRRect(
-                                                borderRadius: BorderRadius.circular(12),
-                                                child: Image.asset(
-                                                  prossimoGifPath,
-                                                  height: 112,
-                                                  width: 112,
-                                                  fit: BoxFit.contain,
-                                                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 14),
-                                            ],
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    prossimoConfig.name,
-                                                    maxLines: 2,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.w700, height: 1.2),
-                                                  ),
-                                                  if (nextPlan != null) ...[
-                                                    const SizedBox(height: 6),
-                                                    FittedBox(
-                                                      fit: BoxFit.scaleDown,
-                                                      alignment: Alignment.centerLeft,
-                                                      child: Text.rich(
-                                                        TextSpan(
-                                                          children: [
-                                                            if (nextPlan.kg > 0) ...[
-                                                              TextSpan(
-                                                                text: formatWeightValue(nextPlan.kg, usePounds: _displayInPounds),
-                                                                style: big,
-                                                              ),
-                                                              TextSpan(text: ' ${_displayInPounds ? 'lb' : 'kg'}  ×  ', style: small),
-                                                            ],
-                                                            TextSpan(text: '${nextPlan.reps}', style: big),
-                                                            TextSpan(text: ' reps', style: small),
-                                                            if (nextPlan.aumento)
-                                                              const WidgetSpan(
-                                                                alignment: PlaceholderAlignment.middle,
-                                                                child: Padding(
-                                                                  padding: EdgeInsets.only(left: 6),
-                                                                  child: Icon(Icons.trending_up_rounded, color: Color(0xFF00FF88), size: 24),
-                                                                ),
-                                                              ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                  const SizedBox(height: 6),
-                                                  FittedBox(
-                                                    fit: BoxFit.scaleDown,
-                                                    alignment: Alignment.centerLeft,
-                                                    child: _lastSets(prossimoConfig, nextSet, compact: true),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        if (totSets > 1) ...[
-                                          const SizedBox(height: 12),
-                                          Center(
-                                            child: Wrap(
-                                              spacing: 6,
-                                              runSpacing: 6,
-                                              children: [
-                                                for (var i = 1; i <= totSets; i++)
-                                                  Container(
-                                                    width: i == nextSet ? 22 : 10,
-                                                    height: 10,
-                                                    decoration: BoxDecoration(
-                                                      color: i < nextSet
-                                                          ? accent
-                                                          : i == nextSet
-                                                          ? accent.withAlpha(120)
-                                                          : muted.withAlpha(50),
-                                                      borderRadius: BorderRadius.circular(5),
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                            ),
-                          ),
-
-                          // SKIP + matita per correggere le serie già fatte
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              _TapHere(
-                                on: widget.demoMode,
-                                radius: 50,
-                                hint: AppL.demoGuideRest,
-                                child: GestureDetector(
-                                  onTap: _skipRest,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 60,
-                                      vertical: 16,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      border: Border.all(
-                                        color: _isDarkCtx(context) ? Colors.white.withAlpha(40) : Colors.black26,
-                                      ),
-                                      borderRadius: BorderRadius.circular(50),
-                                    ),
-                                    child: Text(
-                                      AppL.skip.toUpperCase(),
-                                      style: TextStyle(
-                                        letterSpacing: 3,
-                                        fontWeight: FontWeight.w600,
-                                        color: _isDarkCtx(context) ? Colors.white : Colors.black87,
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (hasDoneSeries) ...[
-                                const SizedBox(width: 12),
-                                GestureDetector(
-                                  onTap: _apriModificaUltimaSerie,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(15),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: _isDarkCtx(context) ? Colors.white.withAlpha(40) : Colors.black26,
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      Icons.edit_rounded,
-                                      size: 22,
-                                      color: _isDarkCtx(context) ? Colors.white : Colors.black87,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
-                ),
+                ],
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
+
   // Suggerisce peso/reps dalla SESSIONE PRECEDENTE (snapshot _previousResults
   // catturato a initState) — non dalla sessione corrente in corso.
   Map<String, dynamic> _getSuggest(String ex, int s) {

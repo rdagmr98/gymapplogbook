@@ -32,6 +32,37 @@ import 'app_l.dart';
 import 'progression.dart';
 
 // Colore accento globale (tema)
+/// Permesso notifiche chiesto una volta sola, al primo allenamento e spiegando a cosa serve (prima era in main(),
+/// prima ancora della scelta della lingua). Su web non serve.
+Future<void> chiediNotificheUnaVolta(BuildContext context) async {
+  if (kIsWeb) return;
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getBool('notif_asked') ?? false) return;
+  await prefs.setBool('notif_asked', true);
+  final android = flutterLocalNotificationsPlugin
+      .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+  // chi aggiorna l'app le ha già concesse: niente spiegazione
+  if (android == null || (await android.areNotificationsEnabled() ?? false)) return;
+  if (!context.mounted) return;
+  final en = AppL.lang == 'en';
+  await showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      icon: const Icon(Icons.notifications_active_rounded, size: 36),
+      title: Text(en ? 'Rest timer alerts' : 'Avvisi di fine recupero', textAlign: TextAlign.center),
+      content: Text(
+        en
+            ? 'GymApp tells you when the rest is over, even with the screen off. Allow notifications on the next screen.'
+            : 'GymApp ti avvisa quando il recupero è finito, anche a schermo spento. Consenti le notifiche nella schermata che segue.',
+        textAlign: TextAlign.center,
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(en ? 'Continue' : 'Continua'))],
+    ),
+  );
+  await android.requestNotificationsPermission();
+  await android.requestExactAlarmsPermission();
+}
+
 Widget _pill(BuildContext context, String text,
     {IconData? icon, Color? color, double fontSize = 13, VoidCallback? onTap}) {
   final dark = _isDarkCtx(context);
@@ -172,10 +203,7 @@ void main() async {
           AndroidFlutterLocalNotificationsPlugin
         >();
 
-    // Questo farà apparire il popup "Consenti a questa app di inviare notifiche"
-    await androidPlugin?.requestNotificationsPermission();
-    // Questo è necessario per i timer precisi al secondo
-    await androidPlugin?.requestExactAlarmsPermission();
+    // permesso notifiche: al primo allenamento, con spiegazione (chiediNotificheUnaVolta), non all'avvio
     // Crea canali con importanza corretta (evita cache con settings errati)
     await androidPlugin?.createNotificationChannel(
       const AndroidNotificationChannel(
@@ -3713,6 +3741,8 @@ class _ClientMainPageState extends State<ClientMainPage>
   );
 
   void _startWorkout(WorkoutDay d, {bool resume = false}) async {
+    await chiediNotificheUnaVolta(context);
+    if (!mounted) return;
     // Una volta sola: chi è nuovo fa la prova guidata, chi aggiorna legge la novità del peso prima della serie
     final prefs = await SharedPreferences.getInstance();
     if (!(prefs.getBool('weight_first_seen') ?? false)) {
@@ -7309,8 +7339,6 @@ class _WorkoutEngineState extends State<WorkoutEngine>
     final bool dark = _isDarkCtx(context);
     final Color fg = dark ? Colors.white : Colors.black87;
     final Color muted = dark ? Colors.white.withAlpha(90) : Colors.black54;
-    final TextStyle big = TextStyle(color: fg, fontSize: 34, fontWeight: FontWeight.w800, height: 1.1);
-    final TextStyle small = TextStyle(color: muted, fontSize: 15, fontWeight: FontWeight.w600);
 
     // Volta scorsa della serie che viene dopo; senza storico le reps obiettivo della scheda.
     final last = prossimoConfig == null ? const <String, dynamic>{} : _getSuggest(prossimoConfig.name, nextSet);
@@ -7335,7 +7363,8 @@ class _WorkoutEngineState extends State<WorkoutEngine>
         // normali); scorrendo, sotto, la pubblicità.
         child: LayoutBuilder(
           builder: (ctx, box) {
-            final double ringSize = scala.min(box.maxHeight * 0.28, box.maxWidth * 0.7).clamp(110.0, 300.0);
+            // cerchio grande come prima: 85% della metà alta (richiesta utente 2026-12-06)
+            final double ringSize = scala.min((box.maxHeight - 40) / 2 * 0.85, box.maxWidth * 0.85).clamp(80.0, 320.0);
             return SingleChildScrollView(
               child: Column(
                 children: [
@@ -7502,20 +7531,17 @@ class _WorkoutEngineState extends State<WorkoutEngine>
                                                       ),
                                                     ],
                                                   ),
-                                                  FittedBox(
-                                                    fit: BoxFit.scaleDown,
-                                                    child: Text.rich(
-                                                      TextSpan(
-                                                        children: [
-                                                          if (lastReps > 0 && lastKg > 0) ...[
-                                                            TextSpan(text: formatWeightValue(lastKg, usePounds: _displayInPounds), style: big),
-                                                            TextSpan(text: ' ${_displayInPounds ? 'lb' : 'kg'}  ×  ', style: small),
-                                                          ],
-                                                          TextSpan(text: '${lastReps > 0 ? lastReps : nextPlan?.target ?? 0}', style: big),
-                                                          TextSpan(text: ' reps', style: small),
-                                                        ],
-                                                      ),
-                                                    ),
+                                                  const SizedBox(height: 6),
+                                                  // chips grandi: in palestra si leggono, il testo «kg × reps» no (Regole)
+                                                  Wrap(
+                                                    alignment: WrapAlignment.center,
+                                                    spacing: 10,
+                                                    runSpacing: 8,
+                                                    children: [
+                                                      if (lastReps > 0 && lastKg > 0)
+                                                        _pill(context, '${formatWeightValue(lastKg, usePounds: _displayInPounds)} ${_displayInPounds ? 'lb' : 'kg'}', fontSize: 22),
+                                                      _pill(context, '${lastReps > 0 ? lastReps : nextPlan?.target ?? 0} reps', fontSize: 22),
+                                                    ],
                                                   ),
                                                 ],
                                                 if (totSets > 1) ...[

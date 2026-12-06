@@ -7134,7 +7134,8 @@ class _WorkoutEngineState extends State<WorkoutEngine>
     final gif = exerciseGifPath(ex.name, ex.gifFilename);
     final note = ex.noteCliente.trim();
     final noteFg = note.isEmpty ? muted : accent;
-    final placeholder = Icon(Icons.fitness_center, size: 64, color: muted);
+    // le animazioni hanno il fondo bianco: riquadro bianco anche col tema scuro, come le miniature della home
+    const placeholder = Icon(Icons.fitness_center, size: 64, color: Colors.black26);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
@@ -7151,7 +7152,7 @@ class _WorkoutEngineState extends State<WorkoutEngine>
                     child: Container(
                       clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
-                        color: dark ? const Color(0xFF1C1C1E) : Colors.grey.shade50,
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: dark ? Colors.white10 : Colors.black12),
                       ),
@@ -7162,7 +7163,7 @@ class _WorkoutEngineState extends State<WorkoutEngine>
                                 ? placeholder
                                 : Image.asset(gif, fit: BoxFit.contain, errorBuilder: (_, __, ___) => placeholder),
                           ),
-                          Positioned(top: 8, right: 8, child: Icon(Icons.open_in_full_rounded, size: 16, color: muted)),
+                          const Positioned(top: 8, right: 8, child: Icon(Icons.open_in_full_rounded, size: 16, color: Colors.black38)),
                         ],
                       ),
                     ),

@@ -2579,9 +2579,18 @@ class _ClientMainPageState extends State<ClientMainPage>
     // Includi il nome atleta nell'envelope per l'auto-assegnazione nel PT
     final prefs = await SharedPreferences.getInstance();
     final athleteName = prefs.getString('athlete_name');
+    const pre = 'last_session_date_c_';
     final String bodyJson = jsonEncode({
       if (athleteName != null && athleteName.trim().isNotEmpty) 'clientName': athleteName.trim(),
       'streak': prefs.getInt('streak_count_c') ?? 0,
+      'streakDone': jsonDecode(prefs.getString('microcycle_done_c') ?? '[]'),
+      'streakCompletedAt': prefs.getString('microcycle_completed_at_c'),
+      'streakLastCycle': jsonDecode(prefs.getString('microcycle_last_sessions_c') ?? '[]'),
+      // date per giorno: senza, GymApp vedrebbe i giorni fermi e azzererebbe lo streak (regola 13 giorni)
+      'lastSessionDates': {
+        for (final k in prefs.getKeys())
+          if (k.startsWith(pre)) k.substring(pre.length): prefs.getString(k),
+      },
       'logs': jsonDecode(historyJson),
     });
     final String contenutoFile = "TIPO:PROGRESSI_GYM\n$bodyJson";

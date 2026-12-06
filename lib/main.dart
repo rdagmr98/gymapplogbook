@@ -2548,6 +2548,10 @@ class _ClientMainPageState extends State<ClientMainPage>
         if (name != null && name.trim().isNotEmpty) {
           await prefs.setString('athlete_name', name.trim());
         }
+        final st = decoded['streak'];
+        if (st is int && st > (prefs.getInt('streak_count_c') ?? 0)) {
+          await prefs.setInt('streak_count_c', st);
+        }
       } else {
         throw 'File progressi non valido';
       }
@@ -2575,16 +2579,11 @@ class _ClientMainPageState extends State<ClientMainPage>
     // Includi il nome atleta nell'envelope per l'auto-assegnazione nel PT
     final prefs = await SharedPreferences.getInstance();
     final athleteName = prefs.getString('athlete_name');
-    final String bodyJson;
-    if (athleteName != null && athleteName.trim().isNotEmpty) {
-      final envelope = {
-        'clientName': athleteName.trim(),
-        'logs': jsonDecode(historyJson),
-      };
-      bodyJson = jsonEncode(envelope);
-    } else {
-      bodyJson = historyJson;
-    }
+    final String bodyJson = jsonEncode({
+      if (athleteName != null && athleteName.trim().isNotEmpty) 'clientName': athleteName.trim(),
+      'streak': prefs.getInt('streak_count_c') ?? 0,
+      'logs': jsonDecode(historyJson),
+    });
     final String contenutoFile = "TIPO:PROGRESSI_GYM\n$bodyJson";
 
     if (kIsWeb) {

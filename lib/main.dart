@@ -3187,9 +3187,9 @@ class _ClientMainPageState extends State<ClientMainPage>
                           ),
                         ),
                       ),
-                      // Icona lista esercizi: tap → lista diretta
+                      // stessa pagina del tocco sulla card (esercizi + grafico)
                       GestureDetector(
-                        onTap: () => _showDayDetail(day),
+                        onTap: () => _showWorkoutProgress(day),
                         child: Padding(
                           padding: EdgeInsets.all(4),
                           child: Icon(
@@ -3320,16 +3320,9 @@ class _ClientMainPageState extends State<ClientMainPage>
                       ),
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: () {
-                      Navigator.pop(c);
-                      _showDayDetail(day);
-                    },
-                    icon: const Icon(Icons.list_alt_rounded, size: 16),
-                    label: Text(AppL.exercises),
-                    style: TextButton.styleFrom(
-                      foregroundColor: _isDarkCtx(context) ? Colors.white54 : Colors.black54,
-                    ),
+                  Text(
+                    '${day.exercises.length} ${AppL.exercises.toLowerCase()}',
+                    style: TextStyle(color: _isDarkCtx(context) ? Colors.white38 : Colors.black38, fontSize: 12),
                   ),
                 ],
               ),
@@ -3339,6 +3332,8 @@ class _ClientMainPageState extends State<ClientMainPage>
               child: ListView(
                 padding: EdgeInsets.fromLTRB(24, 16, 24, _bottomNavInset(c) + 24),
                 children: [
+                  for (int idx = 0; idx < day.exercises.length; idx++) _dayExRow(day, idx, 56, accent),
+                  const SizedBox(height: 20),
                   Row(
                     children: [
                       Icon(
@@ -3462,175 +3457,84 @@ class _ClientMainPageState extends State<ClientMainPage>
     );
   }
 
-  void _showDayDetail(WorkoutDay day) {
-    final accent = Theme.of(context).colorScheme.primary;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: _isDarkCtx(context) ? const Color(0xFF0E0E10) : Colors.white,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (c) => StatefulBuilder(
-        builder: (ctx2, setSheet) => Container(
-          height: MediaQuery.of(context).size.height * 0.75,
-          child: Column(
-            children: [
-              // Handle bar
-              Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 4),
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: _isDarkCtx(context) ? Colors.white12 : Colors.black12,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              // Header
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+  /// Riga esercizio nella pagina del giorno: GIF, nome, schema, grafico.
+  Widget _dayExRow(WorkoutDay day, int idx, double t, Color accent) {
+    final ex = day.exercises[idx];
+    final dark = _isDarkCtx(context);
+    final gif = exerciseGifPath(ex.name, ex.gifFilename);
+    return InkWell(
+      onTap: () => showExerciseDetail(context, name: ex.name, gifFilename: ex.gifFilename, ex: ex),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: 4,
+              margin: const EdgeInsets.only(left: 8),
+              color: ex.supersetGroup > 0 ? Colors.deepPurpleAccent : Colors.transparent,
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
                 child: Row(
                   children: [
-                    Container(
-                      width: 3,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color: accent,
-                        borderRadius: BorderRadius.circular(2),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        width: t,
+                        height: t,
+                        color: dark ? const Color(0xFF1C1C1E) : const Color(0xFFF4F4F6),
+                        child: gif == null
+                            ? Icon(Icons.fitness_center_rounded, size: 22, color: dark ? Colors.white24 : Colors.black26)
+                            : Image.asset(
+                                gif,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                              ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        day.dayName.toUpperCase(),
-                        style: TextStyle(
-                          color: accent,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 2,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ex.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: t > 70 ? 16 : 14,
+                              color: dark ? Colors.white : Colors.black87,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _repsSchemeText(ex),
+                            style: TextStyle(color: dark ? Colors.white60 : Colors.black54, fontSize: 12),
+                          ),
+                        ],
                       ),
                     ),
-                    Text(
-                      '${day.exercises.length} ${AppL.exercises.toLowerCase()}',
-                      style: TextStyle(
-                        color: _isDarkCtx(context) ? Colors.white24 : Colors.black26,
-                        fontSize: 12,
+                    InkWell(
+                      borderRadius: BorderRadius.circular(22),
+                      onTap: () => _showGraph(ex.name),
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: accent.withAlpha(18),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: accent.withAlpha(40)),
+                        ),
+                        child: Icon(Icons.insights_rounded, color: accent, size: 18),
                       ),
                     ),
                   ],
                 ),
               ),
-              Divider(color: _isDarkCtx(context) ? Colors.white12 : Colors.black87.withAlpha(10), height: 1),
-              // Exercise list
-              Expanded(
-                child: LayoutBuilder(builder: (_, lc) {
-                // ponytail: le righe crescono finché la lista riempie il foglio
-                final t = ((lc.maxHeight - 16) / day.exercises.length - 17).clamp(52.0, 96.0);
-                return ListView.separated(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: day.exercises.length,
-                  separatorBuilder: (_, i) {
-                    final g = day.exercises[i].supersetGroup;
-                    // superset: niente divisore, la barra viola unisce le righe
-                    if (g > 0 && i + 1 < day.exercises.length && day.exercises[i + 1].supersetGroup == g) {
-                      return const SizedBox.shrink();
-                    }
-                    return Divider(
-                      color: _isDarkCtx(context) ? Colors.white12 : Colors.black87.withAlpha(8),
-                      height: 1,
-                      indent: 24,
-                      endIndent: 24,
-                    );
-                  },
-                  itemBuilder: (ctx, idx) {
-                    final ex = day.exercises[idx];
-                    final dark = _isDarkCtx(context);
-                    final gif = exerciseGifPath(ex.name, ex.gifFilename);
-                    return InkWell(
-                      onTap: () => showExerciseDetail(context, name: ex.name, gifFilename: ex.gifFilename, ex: ex),
-                      child: IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Container(
-                              width: 4,
-                              margin: const EdgeInsets.only(left: 8),
-                              color: ex.supersetGroup > 0 ? Colors.deepPurpleAccent : Colors.transparent,
-                            ),
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
-                                child: Row(
-                                  children: [
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(10),
-                                      child: Container(
-                                        width: t,
-                                        height: t,
-                                        color: dark ? const Color(0xFF1C1C1E) : const Color(0xFFF4F4F6),
-                                        child: gif == null
-                                            ? Icon(Icons.fitness_center_rounded, size: 22, color: dark ? Colors.white24 : Colors.black26)
-                                            : Image.asset(
-                                                gif,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                                              ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            ex.name,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: t > 70 ? 16 : 14,
-                                              color: dark ? Colors.white : Colors.black87,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            _repsSchemeText(ex),
-                                            style: TextStyle(color: dark ? Colors.white60 : Colors.black54, fontSize: 12),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    InkWell(
-                                      borderRadius: BorderRadius.circular(22),
-                                      onTap: () => _showGraph(ex.name),
-                                      child: Container(
-                                        width: 38,
-                                        height: 38,
-                                        decoration: BoxDecoration(
-                                          color: accent.withAlpha(18),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(color: accent.withAlpha(40)),
-                                        ),
-                                        child: Icon(Icons.insights_rounded, color: accent, size: 18),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-                }),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

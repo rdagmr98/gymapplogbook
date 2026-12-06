@@ -804,23 +804,55 @@ class ExerciseConfig {
   }
 }
 
+final Map<String, String?> _autoImgCache = {};
+
+/// Immagine muscoli del giorno dagli esercizi (categoria del catalogo): petto+spalle+tricipiti = push,
+/// dorso+bicipiti = pull, gambe+glutei = gambe, altrimenti il muscolo più presente.
+String? autoMuscleImage(List<ExerciseConfig> ex) {
+  if (ex.isEmpty) return null;
+  final key = ex.map((e) => '${e.name}#${e.gifFilename}').join('|');
+  return _autoImgCache.putIfAbsent(key, () {
+    const known = {'petto', 'dorso', 'spalle', 'braccia', 'bicipiti', 'tricipiti', 'gambe', 'glutei'};
+    final n = <String, int>{};
+    for (final e in ex) {
+      final info = (e.gifFilename != null ? findByGifSlug(e.gifFilename!) : null) ?? findAnyExercise(e.name);
+      if (info == null) continue;
+      var c = info.category;
+      if (c == 'braccia' && info.muscleImages.isNotEmpty) c = info.muscleImages.first.replaceAll('.png', '');
+      if (known.contains(c)) n[c] = (n[c] ?? 0) + 1;
+    }
+    if (n.isEmpty) return null;
+    final k = n.keys.toSet();
+    bool only(Set<String> s) => k.length > 1 && k.difference(s).isEmpty;
+    if (k.contains('petto') && only({'petto', 'spalle', 'tricipiti'})) return 'push.png';
+    if (k.contains('dorso') && only({'dorso', 'bicipiti'})) return 'pull.png';
+    if (only({'bicipiti', 'tricipiti', 'braccia'})) return 'braccia.png';
+    if (only({'gambe', 'glutei'})) return 'gambe.png';
+    return '${n.entries.reduce((a, b) => a.value >= b.value ? a : b).key}.png';
+  });
+}
+
 class WorkoutDay {
   String dayName;
   List<String> bodyParts;
-  String? muscleImage;
+  /// Immagine scelta; se manca la si ricava dagli esercizi (segue le modifiche alla scheda).
+  String? chosenMuscleImage;
+  String? get muscleImage => chosenMuscleImage ?? autoMuscleImage(exercises);
+  set muscleImage(String? v) => chosenMuscleImage = v;
   List<ExerciseConfig> exercises;
 
   WorkoutDay({
     required this.dayName,
     List<String>? bodyParts,
-    this.muscleImage,
+    String? muscleImage,
     required this.exercises,
-  }) : bodyParts = bodyParts ?? [];
+  }) : bodyParts = bodyParts ?? [],
+       chosenMuscleImage = muscleImage;
 
   Map<String, dynamic> toJson() => {
     'dayName': dayName,
     'bodyParts': bodyParts,
-    'muscleImage': muscleImage,
+    'muscleImage': chosenMuscleImage,
     'exercises': exercises.map((e) => e.toJson()).toList(),
   };
 
@@ -3329,7 +3361,9 @@ class _ClientMainPageState extends State<ClientMainPage>
               child: ListView(
                 padding: EdgeInsets.fromLTRB(24, 16, 24, _bottomNavInset(c) + 24),
                 children: [
-                  for (int idx = 0; idx < day.exercises.length; idx++) _dayExRow(day, idx, 56, accent),
+                  // ponytail: righe che crescono finché gli esercizi riempiono la pagina, come la vecchia lista (52-96)
+                  for (int idx = 0; idx < day.exercises.length; idx++)
+                    _dayExRow(day, idx, ((MediaQuery.of(c).size.height * 0.78 - 110) / day.exercises.length - 17).clamp(52.0, 96.0), accent),
                   const SizedBox(height: 20),
                   Row(
                     children: [

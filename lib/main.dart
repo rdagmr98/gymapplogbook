@@ -44,19 +44,16 @@ Future<void> chiediNotificheUnaVolta(BuildContext context) async {
   // chi aggiorna l'app le ha già concesse: niente spiegazione
   if (android == null || (await android.areNotificationsEnabled() ?? false)) return;
   if (!context.mounted) return;
-  final en = AppL.lang == 'en';
   await showDialog<void>(
     context: context,
     builder: (c) => AlertDialog(
       icon: const Icon(Icons.notifications_active_rounded, size: 36),
-      title: Text(en ? 'Rest timer alerts' : 'Avvisi di fine recupero', textAlign: TextAlign.center),
+      title: Text(AppL.restTimerAlerts, textAlign: TextAlign.center),
       content: Text(
-        en
-            ? 'GymApp tells you when the rest is over, even with the screen off. Allow notifications on the next screen.'
-            : 'GymApp ti avvisa quando il recupero è finito, anche a schermo spento. Consenti le notifiche nella schermata che segue.',
+        AppL.restTimerAlertsMsg,
         textAlign: TextAlign.center,
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(en ? 'Continue' : 'Continua'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(AppL.continueBtn))],
     ),
   );
   await android.requestNotificationsPermission();
@@ -1777,8 +1774,8 @@ class _ClientMainPageState extends State<ClientMainPage>
                 Icons.tune_rounded,
                 AppL.progressionMode,
                 sub: _stProgPreset
-                    ? (AppL.lang == 'en' ? 'Wheel already on target' : 'Ruota già sulla proposta')
-                    : (AppL.lang == 'en' ? 'Wheel on last weight with bounce' : 'Ruota sul peso scorso con invito'),
+                    ? AppL.wheelOnTarget
+                    : AppL.wheelOnLastWeight,
                 selectedKey: _stProgPreset ? 'preset' : 'nudge',
                 options: {'preset': AppL.progPreset, 'nudge': AppL.progNudge},
                 onChanged: (value) {
@@ -1882,42 +1879,42 @@ class _ClientMainPageState extends State<ClientMainPage>
                 Icons.school_outlined,
                 AppL.watchTutorial,
                 _openTutorialFromSettings,
-                sub: AppL.lang == 'en' ? 'Interactive guided workout' : 'Prova guidata interattiva',
+                sub: AppL.interactiveGuidedWorkout,
               ),
             ]),
             _settingsGroup(AppL.dataSection, [
               _navSettingRow(
                 Icons.send_rounded,
-                AppL.lang == 'en' ? 'Export progress (.gymlog)' : 'Esporta progressi (.gymlog)',
+                AppL.exportProgressGymlog,
                 () {
                   Navigator.pop(context);
                   _exportData();
                 },
-                sub: AppL.lang == 'en' ? 'Send your history to the coach or save it' : 'Invia lo storico al coach o salvalo',
+                sub: AppL.exportProgressGymlogSub,
               ),
               _navSettingRow(
                 Icons.backup_rounded,
-                AppL.lang == 'en' ? 'Full backup (.gymbak)' : 'Backup completo (.gymbak)',
+                AppL.fullBackupGymbak,
                 () {
                   Navigator.pop(context);
                   _exportFullBackup();
                 },
-                sub: AppL.lang == 'en' ? 'Saves plan, history, streak and settings' : 'Salva scheda, storico, streak e impostazioni',
+                sub: AppL.fullBackupGymbakSub,
               ),
               _navSettingRow(
                 Icons.restore_rounded,
-                AppL.lang == 'en' ? 'Restore backup' : 'Ripristina backup',
+                AppL.restoreBackup,
                 () {
                   Navigator.pop(context);
                   _importaBackupDaFile();
                 },
-                sub: AppL.lang == 'en' ? 'Open a saved .gymbak or .gymlog file' : 'Apri un file .gymbak o .gymlog salvato',
+                sub: AppL.restoreBackupSub,
               ),
               _navSettingRow(
                 Icons.storage_rounded,
                 AppL.dataManagement,
                 _openDataManagement,
-                sub: AppL.lang == 'en' ? 'History, edit sets and reset' : 'Storico, modifica serie e reset',
+                sub: AppL.dataManagementSub,
                 color: Colors.redAccent,
               ),
             ]),
@@ -3004,7 +3001,7 @@ class _ClientMainPageState extends State<ClientMainPage>
                   child: Icon(Icons.restore_rounded, color: accent, size: 20),
                 ),
                 title: Text(
-                  AppL.lang == 'en' ? 'Restore backup' : 'Ripristina backup',
+                  AppL.restoreBackup,
                   style: TextStyle(
                     color: accent,
                     fontWeight: FontWeight.w600,
@@ -6840,7 +6837,7 @@ class _WorkoutEngineState extends State<WorkoutEngine>
                 onPressed: () => Navigator.pop(ctx, 'pick'),
                 icon: Icon(Icons.list_rounded, size: 18, color: accent),
                 label: Text(
-                  AppL.lang == 'en' ? 'Pick another set' : "Scegli un'altra serie",
+                  AppL.pickAnotherSet,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.w700),
@@ -6948,7 +6945,7 @@ class _WorkoutEngineState extends State<WorkoutEngine>
         backgroundColor: dark ? const Color(0xFF1C1C1E) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          AppL.lang == 'en' ? 'Sets done' : 'Serie fatte',
+          AppL.setsDoneTitle,
           style: TextStyle(
             color: dark ? Colors.white : Colors.black87,
             fontSize: 17,
@@ -7387,8 +7384,8 @@ class _WorkoutEngineState extends State<WorkoutEngine>
                                                     Expanded(
                                                       child: Text(
                                                         sameEx
-                                                            ? (AppL.lang == 'en' ? 'NEXT SET' : 'PROSSIMA SERIE')
-                                                            : (AppL.lang == 'en' ? 'NEXT EXERCISE' : 'PROSSIMO ESERCIZIO'),
+                                                            ? AppL.nextSetUpper
+                                                            : AppL.nextExerciseUpper,
                                                         maxLines: 1,
                                                         overflow: TextOverflow.ellipsis,
                                                         style: TextStyle(color: muted, fontSize: 12, letterSpacing: 3, fontWeight: FontWeight.w600),
@@ -7430,7 +7427,7 @@ class _WorkoutEngineState extends State<WorkoutEngine>
                                                       Text(
                                                         lastReps > 0
                                                             ? AppL.lastTime.toUpperCase()
-                                                            : (AppL.lang == 'en' ? 'TARGET' : 'OBIETTIVO'),
+                                                            : AppL.targetUpper,
                                                         style: TextStyle(color: muted, fontSize: 11, letterSpacing: 2),
                                                       ),
                                                     ],
@@ -9327,7 +9324,7 @@ class _CancellazioneScreenState extends State<CancellazioneScreen> {
             break;
           }
         }
-        if (resolvedDay.isEmpty) resolvedDay = AppL.lang == 'en' ? 'Other' : 'Altro';
+        if (resolvedDay.isEmpty) resolvedDay = AppL.otherLabel;
       }
 
       byDay.putIfAbsent(resolvedDay, () => {});
@@ -9396,7 +9393,6 @@ class _CancellazioneScreenState extends State<CancellazioneScreen> {
   Future<void> _eliminaSelezionati() async {
     if (_selected.isEmpty) return;
     final dark = _isDarkCtx(context);
-    final en = AppL.lang == 'en';
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -9406,9 +9402,7 @@ class _CancellazioneScreenState extends State<CancellazioneScreen> {
           style: TextStyle(color: dark ? Colors.white : Colors.black87),
         ),
         content: Text(
-          en
-              ? 'All recorded sessions for the selected exercises will be deleted.'
-              : 'Verranno eliminate tutte le sessioni registrate per gli esercizi selezionati.',
+          AppL.deleteSelectedExercisesMsg,
           style: TextStyle(color: dark ? Colors.white70 : Colors.black87),
         ),
         actions: [
